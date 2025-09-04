@@ -1,0 +1,4 @@
+// For browser environment - these would be set during build/deployment
+export const projectId = 'csxxtduztkdvmhcxvjjp';
+
+export const publicAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNzeHh0ZHV6dGtkdm1oY3h2ampwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTcwMTE3MTIsImV4cCI6MjA3MjU4NzcxMn0.XkLDc5XsyHd8eKe0RMdPks21YFhkyt3lpwNWDkAPYWg';

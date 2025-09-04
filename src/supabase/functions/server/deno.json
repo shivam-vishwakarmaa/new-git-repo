@@ -1,0 +1,14 @@
+{
+  "nodeModulesDir": "auto",
+  "imports": {
+    "dotenv": "npm:dotenv@16.4.5",
+    "hono": "npm:hono@4.6.12",
+    "hono/cors": "npm:hono@4.6.12/cors",
+    "hono/logger": "npm:hono@4.6.12/logger",
+    "@supabase/supabase-js": "jsr:@supabase/supabase-js@2"
+  },
+  "compilerOptions": {
+    "lib": ["deno.window", "deno.ns"],
+    "strict": true
+  }
+}
