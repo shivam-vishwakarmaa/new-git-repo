@@ -3,16 +3,20 @@ import { ThemeProvider } from './components/ThemeProvider';
 import { LandingPage } from './components/LandingPage';
 import { AuthModal } from './components/AuthModal';
 import { StudentDashboard } from './components/StudentDashboard';
+import { TeacherDashboard } from './components/TeacherDashboard';
 import { VirtualDrill } from './components/VirtualDrill';
 import { EmergencyAlert } from './components/EmergencyAlert';
 import { ChatBot } from './components/ChatBot';
+import { GovernmentManageAlerts } from './components/GovernmentManageAlerts';
 import { Button } from './components/ui/button';
 import { Card } from './components/ui/card';
 import { AlertTriangle, Shield, Users, BookOpen, Globe, LogOut } from 'lucide-react';
 import { projectId, publicAnonKey } from './utils/supabase/info';
+import { Language } from './components/translations';
 
 type AppState = 'landing' | 'dashboard' | 'drill';
 type UserRole = 'student' | 'teacher' | 'admin' | 'parent' | 'government';
+export type Screen = 'dashboard' | 'profile' | 'settings' | 'analytics' | 'students' | 'alerts';
 
 interface User {
   id: string;
@@ -28,10 +32,11 @@ interface User {
 
 interface Alert {
   id: string;
-  type: 'earthquake' | 'fire' | 'flood' | 'cyclone';
-  severity: 'low' | 'medium' | 'high';
+  type: 'earthquake' | 'flood' | 'cyclone' | 'fire';
+  icon: string;
   title: string;
   message: string;
+  severity: 'low' | 'medium' | 'high';
   region: string;
   timestamp: string;
   isActive: boolean;
@@ -45,32 +50,112 @@ function App() {
   const [currentDrill, setCurrentDrill] = useState<string | null>(null);
   const [emergencyAlert, setEmergencyAlert] = useState<Alert | null>(null);
   const [alerts, setAlerts] = useState<Alert[]>([]);
+  const [language, setLanguage] = useState<Language>('en');
+  const [alertPollingInterval, setAlertPollingInterval] = useState<number>(() => {
+    const savedInterval = localStorage.getItem('alertPollingInterval');
+    return savedInterval ? parseInt(savedInterval, 10) : 180000;
+  });
 
   useEffect(() => {
-    // Check for existing session
+    // Clear any corrupted session data first
     const savedSession = localStorage.getItem('dpres-session');
     const savedUser = localStorage.getItem('dpres-user');
+    const savedRole = localStorage.getItem('dpres-user-role');
+
+    console.log('Session restoration debug:');
+    console.log('savedSession:', savedSession);
+    console.log('savedUser:', savedUser);
+    console.log('savedRole:', savedRole);
 
     if (savedSession && savedUser) {
       try {
         const userData = JSON.parse(savedUser);
-        setUser(userData);
+        const sessionData = JSON.parse(savedSession);
+        console.log('Parsed userData:', userData);
+        console.log('Parsed sessionData:', sessionData);
+
+        // Ensure role is properly set from multiple sources
+        let userRole = userData.role || savedRole;
+
+        // If still no role, try to get it from user metadata
+        if (!userRole && userData.user_metadata) {
+          userRole = userData.user_metadata.role;
+        }
+
+        // If still no role, try to get it from the session data
+        if (!userRole && sessionData.user && sessionData.user.user_metadata) {
+          userRole = sessionData.user.user_metadata.role;
+        }
+
+        // If still no role, try to get it from JWT token
+        if (!userRole && sessionData.access_token) {
+          try {
+            const tokenPayload = JSON.parse(atob(sessionData.access_token.split('.')[1]));
+            userRole = tokenPayload.role;
+          } catch (e) {
+            console.warn('Could not extract role from JWT token');
+          }
+        }
+
+        // If still no role, clear session and redirect to landing
+        if (!userRole || userRole === 'undefined' || userRole === '') {
+          console.warn('Invalid or missing role, clearing session');
+          localStorage.removeItem('dpres-session');
+          localStorage.removeItem('dpres-user');
+          localStorage.removeItem('dpres-user-role');
+          setAppState('landing');
+          return;
+        }
+
+        // Validate role is one of the expected values
+        const validRoles = ['student', 'teacher', 'admin', 'parent', 'government'];
+        if (!userRole || !validRoles.includes(userRole)) {
+          if (userRole !== undefined) {
+            console.error('Invalid user role detected:', userRole);
+          } else {
+            console.error('Invalid user role detected: userRole is undefined or null');
+          }
+          localStorage.removeItem('dpres-session');
+          localStorage.removeItem('dpres-user');
+          localStorage.removeItem('dpres-user-role');
+          setAppState('landing');
+          return;
+        }
+
+        // Update user data with the correct role
+        let updatedUserData = { ...userData, role: userRole };
+
+        // Defensive check: if role is still undefined/null, try to extract from nested user_metadata
+        if (!updatedUserData.role && updatedUserData.user_metadata && updatedUserData.user_metadata.role) {
+          updatedUserData.role = updatedUserData.user_metadata.role;
+        }
+
+        setUser(updatedUserData);
+
+        // Update localStorage with corrected data
+        localStorage.setItem('dpres-user', JSON.stringify(updatedUserData));
+        localStorage.setItem('dpres-user-role', userRole);
+
+        console.log('User session restored successfully with role:', userRole);
         setAppState('dashboard');
       } catch (error) {
         console.error('Failed to restore session:', error);
+        // Clear corrupted data
         localStorage.removeItem('dpres-session');
         localStorage.removeItem('dpres-user');
+        localStorage.removeItem('dpres-user-role');
+        setAppState('landing');
       }
     }
 
     // Load emergency alerts
     loadEmergencyAlerts();
 
-    // Set up alert polling
-    const alertInterval = setInterval(loadEmergencyAlerts, 180000); // Check every 3 min
+    // Set up alert polling with configurable interval
+    const alertInterval = setInterval(loadEmergencyAlerts, alertPollingInterval);
 
     return () => clearInterval(alertInterval);
-  }, []);
+  }, [alertPollingInterval]);
 
   const loadEmergencyAlerts = async () => {
     try {
@@ -89,8 +174,9 @@ function App() {
       const mockAlerts = [
         {
           id: "1",
-          type: "earthquake",
-          severity: "medium",
+          type: "earthquake" as const,
+          icon: "🌍",
+          severity: "medium" as const,
           title: "Earthquake Warning",
           message: "A 5.2 magnitude earthquake has been detected. Take precautions.",
           region: "Central Region",
@@ -99,8 +185,9 @@ function App() {
         },
         {
           id: "2",
-          type: "fire",
-          severity: "high",
+          type: "fire" as const,
+          icon: "🔥",
+          severity: "high" as const,
           title: "Fire Alert",
           message: "Forest fire detected in the northern area. Evacuation may be necessary.",
           region: "Northern Region",
@@ -137,12 +224,6 @@ function App() {
     setShowAuthModal(true);
   };
 
-  const handleAuthSuccess = (userData: any) => {
-    setUser(userData.userData || userData.user);
-    setShowAuthModal(false);
-    setAppState('dashboard');
-  };
-
   const handleStartDrill = (drillType: string) => {
     setCurrentDrill(drillType);
     setAppState('drill');
@@ -160,8 +241,8 @@ function App() {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('dpres-session');
-    localStorage.removeItem('dpres-user');
+    // Force clear all localStorage data to prevent corrupted session issues
+    localStorage.clear();
     setUser(null);
     setSelectedRole(null);
     setAppState('landing');
@@ -200,8 +281,47 @@ function App() {
     }
   };
 
+  const handleAuthSuccess = (userData: User) => {
+    if (!userData.role || userData.role === null || userData.role === undefined) {
+      console.error('handleAuthSuccess: userData.role is missing, null, or undefined', userData);
+      userData.role = 'student'; // default role fallback
+    }
+    setUser(userData);
+    setAppState('dashboard');
+    setShowAuthModal(false);
+  };
+  
+  useEffect(() => {
+    if (user && (!user.role || user.role === null || user.role === undefined)) {
+      console.error('User role is invalid in user state:', user);
+      // Defensive: clear user and session to avoid corrupted state
+      localStorage.removeItem('dpres-session');
+      localStorage.removeItem('dpres-user');
+      localStorage.removeItem('dpres-user-role');
+      setUser(null);
+      setSelectedRole(null);
+      setAppState('landing');
+    }
+  }, [user]);
+
+  const handleNavigate = (screen: Screen) => {
+    console.log('Navigating to:', screen);
+    // For now, just log the navigation. In a full implementation, this would handle screen transitions.
+  };
+
   const renderDashboardForRole = () => {
     if (!user) return null;
+
+    if (!user.role) {
+      console.error('Invalid user role detected: user.role is undefined or null');
+      localStorage.removeItem('dpres-session');
+      localStorage.removeItem('dpres-user');
+      localStorage.removeItem('dpres-user-role');
+      setUser(null);
+      setSelectedRole(null);
+      setAppState('landing');
+      return null;
+    }
 
     switch (user.role) {
       case 'student':
@@ -217,33 +337,27 @@ function App() {
         );
 
       case 'teacher':
-        return <TeacherDashboard user={user} onLogout={handleLogout} />;
+        return <TeacherDashboard user={user} onLogout={handleLogout} language={language} onNavigate={handleNavigate} />;
 
       case 'admin':
-        return <AdminDashboard user={user} onLogout={handleLogout} />;
+        return <AdminDashboard user={user} onLogout={handleLogout} alertPollingInterval={alertPollingInterval} setAlertPollingInterval={setAlertPollingInterval} />;
 
       case 'parent':
         return <ParentDashboard user={user} onLogout={handleLogout} />;
 
       case 'government':
-        return <GovernmentDashboard user={user} onLogout={handleLogout} />;
+        return <GovernmentDashboard user={user} onLogout={handleLogout} alertPollingInterval={alertPollingInterval} setAlertPollingInterval={setAlertPollingInterval} />;
 
       default:
-        return (
-          <div className="min-h-screen bg-background flex items-center justify-center">
-            <Card className="p-8 text-center max-w-md">
-              <AlertTriangle className="w-12 h-12 mx-auto mb-4 text-destructive" />
-              <h2 className="text-xl font-semibold mb-2">Dashboard Not Available</h2>
-              <p className="text-muted-foreground mb-4">
-                The dashboard for role "{user.role}" is currently under development.
-              </p>
-              <Button onClick={handleLogout}>
-                <LogOut className="w-4 h-4 mr-2" />
-                Logout
-              </Button>
-            </Card>
-          </div>
-        );
+        // Clear corrupted session data and redirect to landing
+        console.error('Invalid user role detected:', user.role);
+        localStorage.removeItem('dpres-session');
+        localStorage.removeItem('dpres-user');
+        localStorage.removeItem('dpres-user-role');
+        setUser(null);
+        setSelectedRole(null);
+        setAppState('landing');
+        return null;
     }
   };
 
@@ -252,7 +366,7 @@ function App() {
       <div className="min-h-screen bg-background text-foreground">
         {/* Main Content */}
         {appState === 'landing' && (
-          <LandingPage onRoleSelect={handleRoleSelect} />
+          <LandingPage onRoleSelect={handleRoleSelect} user={user} />
         )}
 
         {appState === 'dashboard' && renderDashboardForRole()}
@@ -287,48 +401,39 @@ function App() {
 }
 
 // Placeholder dashboard components for other roles
-function TeacherDashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
-  return (
-    <div className="min-h-screen bg-gradient-to-br from-green-50 via-white to-emerald-50 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900 p-6">
-      <div className="max-w-6xl mx-auto">
+
+function AdminDashboard({ user, onLogout, alertPollingInterval, setAlertPollingInterval }: { user: User; onLogout: () => void; alertPollingInterval: number; setAlertPollingInterval: React.Dispatch<React.SetStateAction<number>> }) {
+  const [showManageAlerts, setShowManageAlerts] = useState(false);
+
+  const handleIntervalChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = parseInt(e.target.value, 10);
+    if (!isNaN(value) && value > 0) {
+      setAlertPollingInterval(value * 60000);
+      localStorage.setItem('alertPollingInterval', (value * 60000).toString());
+    }
+  };
+
+  if (showManageAlerts) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-purple-50 via-white to-violet-50 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900 p-6">
         <header className="flex items-center justify-between mb-8">
           <div className="flex items-center gap-4">
-            <div className="w-12 h-12 bg-gradient-to-br from-green-500 to-emerald-500 rounded-lg flex items-center justify-center">
-              <Users className="w-6 h-6 text-white" />
+            <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-violet-500 rounded-lg flex items-center justify-center">
+              <Shield className="w-6 h-6 text-white" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold">Teacher Dashboard</h1>
+              <h1 className="text-2xl font-bold">Manage Administrator Alerts</h1>
               <p className="text-muted-foreground">Welcome, {user.name}</p>
             </div>
           </div>
+          <Button variant="outline" onClick={() => setShowManageAlerts(false)}>Back</Button>
           <Button variant="outline" onClick={onLogout}>Logout</Button>
         </header>
-
-        <div className="grid md:grid-cols-3 gap-6">
-          <Card className="p-6">
-            <h3 className="font-semibold mb-4">Class Management</h3>
-            <p className="text-muted-foreground mb-4">Manage students and assign modules</p>
-            <Button className="w-full">Manage Classes</Button>
-          </Card>
-
-          <Card className="p-6">
-            <h3 className="font-semibold mb-4">Module Creation</h3>
-            <p className="text-muted-foreground mb-4">Create custom disaster preparedness content</p>
-            <Button className="w-full">Create Module</Button>
-          </Card>
-
-          <Card className="p-6">
-            <h3 className="font-semibold mb-4">Student Progress</h3>
-            <p className="text-muted-foreground mb-4">Track student learning and drill performance</p>
-            <Button className="w-full">View Analytics</Button>
-          </Card>
-        </div>
+        <GovernmentManageAlerts />
       </div>
-    </div>
-  );
-}
+    );
+  }
 
-function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
   return (
     <div className="min-h-screen bg-gradient-to-br from-purple-50 via-white to-violet-50 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900 p-6">
       <div className="max-w-6xl mx-auto">
@@ -356,6 +461,20 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
             <h3 className="font-semibold mb-4">Emergency Protocols</h3>
             <p className="text-muted-foreground mb-4">Manage emergency procedures and contacts</p>
             <Button className="w-full">Manage Protocols</Button>
+          </Card>
+
+          <Card className="p-6">
+            <h3 className="font-semibold mb-4">Alert Management</h3>
+            <p className="text-muted-foreground mb-4">Manage emergency alerts and notifications</p>
+            <Button className="w-full" onClick={() => setShowManageAlerts(true)}>Manage Alerts</Button>
+            <label className="block mt-4 text-sm font-medium text-muted-foreground">Alert Polling Interval (minutes)</label>
+            <input
+              type="number"
+              min={1}
+              value={Math.floor(alertPollingInterval / 60000)}
+              onChange={handleIntervalChange}
+              className="w-full border rounded px-3 py-2"
+            />
           </Card>
 
           <Card className="p-6">
@@ -410,7 +529,30 @@ function ParentDashboard({ user, onLogout }: { user: User; onLogout: () => void 
   );
 }
 
-function GovernmentDashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
+function GovernmentDashboard({ user, onLogout, alertPollingInterval, setAlertPollingInterval }: { user: User; onLogout: () => void; alertPollingInterval: number; setAlertPollingInterval: React.Dispatch<React.SetStateAction<number>> }) {
+  const [showManageAlerts, setShowManageAlerts] = useState(false);
+
+  if (showManageAlerts) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-red-50 via-white to-pink-50 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900 p-6">
+        <header className="flex items-center justify-between mb-8">
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 bg-gradient-to-br from-red-500 to-pink-500 rounded-lg flex items-center justify-center">
+              <Globe className="w-6 h-6 text-white" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold">Manage Government Alerts</h1>
+              <p className="text-muted-foreground">Welcome, {user.name}</p>
+            </div>
+          </div>
+          <Button variant="outline" onClick={() => setShowManageAlerts(false)}>Back</Button>
+          <Button variant="outline" onClick={onLogout}>Logout</Button>
+        </header>
+        <GovernmentManageAlerts />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-red-50 via-white to-pink-50 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900 p-6">
       <div className="max-w-6xl mx-auto">
@@ -431,7 +573,7 @@ function GovernmentDashboard({ user, onLogout }: { user: User; onLogout: () => v
           <Card className="p-6">
             <h3 className="font-semibold mb-4">Alert Management</h3>
             <p className="text-muted-foreground mb-4">Push region-specific emergency alerts</p>
-            <Button className="w-full">Manage Alerts</Button>
+            <Button className="w-full" onClick={() => setShowManageAlerts(true)}>Manage Alerts</Button>
           </Card>
 
           <Card className="p-6">

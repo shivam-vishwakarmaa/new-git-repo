@@ -117,7 +117,7 @@ app.post("/auth/register", async (req, res) => {
     res.json({
       user: { id: userId, email, user_metadata: { name, role } },
       session: { access_token: token },
-      userData: user,
+      userData: { ...user, role }, // Ensure role is explicitly included
       message: "Registration successful",
     });
   } catch (error) {
@@ -153,7 +153,7 @@ app.post("/auth/login", async (req, res) => {
         user_metadata: { name: user.name, role: user.role },
       },
       session: { access_token: token },
-      userData: userProfiles[user.id],
+      userData: { ...userProfiles[user.id], role: user.role }, // Ensure role is included
       message: "Login successful",
     });
   } catch (error) {
@@ -356,6 +356,36 @@ app.post("/drill/submit", (req, res) => {
   });
 });
 
+// Alerts Management - GET is public for viewing, POST is restricted to government
+app.get("/api/alerts", (req, res) => {
+  // Allow public access to view alerts (no authentication required)
+  res.json(emergencyAlerts);
+});
+
+app.post("/api/alerts", (req, res) => {
+  const { user, error } = authenticateUser(req);
+  if (error) {
+    return res.status(401).json({ error });
+  }
+
+  // Only government users can manage alerts
+  if (user.role !== USER_ROLES.GOVERNMENT) {
+    return res
+      .status(403)
+      .json({ error: "Access denied. Government role required." });
+  }
+
+  const alerts = req.body;
+  if (!Array.isArray(alerts)) {
+    return res.status(400).json({ error: "Alerts must be an array" });
+  }
+
+  // Update emergency alerts
+  emergencyAlerts = alerts;
+
+  res.json({ message: "Alerts updated successfully", alerts: emergencyAlerts });
+});
+
 // Health check
 app.get("/health", (req, res) => {
   res.json({
@@ -374,5 +404,7 @@ app.listen(PORT, () => {
   console.log("  GET /leaderboard");
   console.log("  POST /lesson/complete");
   console.log("  POST /drill/submit");
+  console.log("  GET /api/alerts");
+  console.log("  POST /api/alerts");
   console.log("  GET /health");
 });

@@ -23,9 +23,22 @@ import { AccessibilityPanel } from './AccessibilityPanel';
 
 interface LandingPageProps {
   onRoleSelect: (role: string) => void;
+  user: any;
 }
 
-export function LandingPage({ onRoleSelect }: LandingPageProps) {
+interface Alert {
+  id: string;
+  type: 'earthquake' | 'flood' | 'cyclone' | 'fire';
+  icon: string;
+  title: string;
+  message: string;
+  severity: 'low' | 'medium' | 'high';
+  region: string;
+  timestamp: string;
+  isActive: boolean;
+}
+
+export function LandingPage({ onRoleSelect, user }: LandingPageProps) {
   const { theme, language, toggleTheme, setLanguage } = useTheme();
 
     const [showDemo, setShowDemo] = useState(false);
@@ -76,69 +89,118 @@ export function LandingPage({ onRoleSelect }: LandingPageProps) {
       subtitle: 'इंटरैक्टिव सीखने और तैयारी प्रशिक्षण के माध्यम से लचीले समुदायों का निर्माण',
       whyMatters: 'आपदा तैयारी क्यों जरूरी है',
       whyDescription: 'हर साल लाखों लोग प्राकृतिक आपदाओं से प्रभावित होते हैं। तैयार रहना जीवन बचा सकता है।',
+      features: {
+        interactive: 'इंटरैक्टिव सीखना',
+        interactiveDesc: 'वर्चुअल ड्रिल और रीयल-टाइम फीडबैक के साथ गेमिफाइड मॉड्यूल',
+        community: 'समुदाय-आधारित',
+        communityDesc: 'स्कूलों, परिवारों और आपातकालीन प्रतिक्रियाकर्ताओं को जोड़ें',
+        evidence: 'सबूत-आधारित',
+        evidenceDesc: 'आपदा प्रबंधन विशेषज्ञों द्वारा विकसित पाठ्यक्रम',
+        accessible: 'सुलभ डिज़ाइन',
+        accessibleDesc: 'बहु-भाषा समर्थन और अभिगम्यता सुविधाएं'
+      },
       selectRole: 'जारी रखने के लिए अपनी भूमिका चुनें',
       liveAlerts: 'लाइव क्षेत्रीय अलर्ट',
+      resources: 'आधिकारिक संसाधन',
+      ndma: 'NDMA दिशानिर्देश',
+      imd: 'IMD मौसम अपडेट',
+      privacy: 'गोपनीयता नीति',
+      accessibility: 'अभिगम्यता',
       getStarted: 'शुरू करें',
-      demo: 'डेमो देखें'
+      demo: 'डेमो देखें',
+      roles: {
+        student: 'छात्र',
+        studentDesc: 'K-12 और उच्च शिक्षा',
+        teacher: 'शिक्षक/फैकल्टी',
+        teacherDesc: 'कक्षाएं प्रबंधित करें और मॉड्यूल असाइन करें',
+        admin: 'स्कूल प्रशासक',
+        adminDesc: 'संस्थान-व्यापी डैशबोर्ड और विश्लेषण',
+        parent: 'अभिभावक/संरक्षक',
+        parentDesc: 'बच्चे की प्रगति की निगरानी करें और अलर्ट प्राप्त करें',
+        government: 'सरकार/प्रतिक्रिया टीम',
+        governmentDesc: 'NDMA, शिक्षा मंत्रालय, स्थानीय प्रतिक्रिया'
+      }
     },
     pa: {
       title: 'ਆਫ਼ਤ ਤਿਆਰੀ ਅਤੇ ਜਵਾਬੀ ਸਿੱਖਿਆ ਪ੍ਰਣਾਲੀ',
       subtitle: 'ਇੰਟਰਐਕਟਿਵ ਸਿੱਖਣ ਅਤੇ ਤਿਆਰੀ ਸਿਖਲਾਈ ਰਾਹੀਂ ਮਜ਼ਬੂਤ ਭਾਈਚਾਰੇ ਬਣਾਉਣਾ',
       whyMatters: 'ਆਫ਼ਤ ਦੀ ਤਿਆਰੀ ਕਿਉਂ ਜ਼ਰੂਰੀ ਹੈ',
       whyDescription: 'ਹਰ ਸਾਲ ਲੱਖਾਂ ਲੋਕ ਕੁਦਰਤੀ ਆਫ਼ਤਾਂ ਤੋਂ ਪ੍ਰਭਾਵਿਤ ਹੁੰਦੇ ਹਨ। ਤਿਆਰ ਰਹਿਣਾ ਜ਼ਿੰਦਗੀਆਂ ਬਚਾ ਸਕਦਾ ਹੈ।',
+      features: {
+        interactive: 'ਇੰਟਰਐਕਟਿਵ ਸਿੱਖਣਾ',
+        interactiveDesc: 'ਵਰਚੁਅਲ ਡ੍ਰਿਲ ਅਤੇ ਰੀਅਲ-ਟਾਈਮ ਫੀਡਬੈਕ ਨਾਲ ਗੇਮੀਫਾਈਡ ਮਾਡਿਊਲ',
+        community: 'ਸਮੁਦਾਇ-ਆਧਾਰਿਤ',
+        communityDesc: 'ਸਕੂਲਾਂ, ਪਰਿਵਾਰਾਂ ਅਤੇ ਐਮਰਜੈਂਸੀ ਰਿਸਪੌਂਡਰਾਂ ਨੂੰ ਜੋੜੋ',
+        evidence: 'ਸਬੂਤ-ਆਧਾਰਿਤ',
+        evidenceDesc: 'ਆਫ਼ਤ ਪ੍ਰਬੰਧਨ ਮਾਹਿਰਾਂ ਦੁਆਰਾ ਵਿਕਸਿਤ ਪਾਠਕ੍ਰਮ',
+        accessible: 'ਸੁਲਭ ਡਿਜ਼ਾਈਨ',
+        accessibleDesc: 'ਬਹੁ-ਭਾਸ਼ਾ ਸਮਰਥਨ ਅਤੇ ਅਭਿਗਮਤਾ ਸੁਵਿਧਾਵਾਂ'
+      },
       selectRole: 'ਜਾਰੀ ਰੱਖਣ ਲਈ ਆਪਣੀ ਭੂਮਿਕਾ ਚੁਣੋ',
       liveAlerts: 'ਲਾਈਵ ਖੇਤਰੀ ਅਲਰਟ',
+      resources: 'ਆਧਿਕਾਰਿਕ ਸਰੋਤ',
+      ndma: 'NDMA ਦਿਸ਼ਾ-ਨਿਰਦੇਸ਼',
+      imd: 'IMD ਮੌਸਮ ਅਪਡੇਟ',
+      privacy: 'ਗੋਪਨੀਯਤਾ ਨੀਤੀ',
+      accessibility: 'ਅਭਿਗਮਤਾ',
       getStarted: 'ਸ਼ੁਰੂ ਕਰੋ',
-      demo: 'ਡੈਮੋ ਦੇਖੋ'
+      demo: 'ਡੈਮੋ ਦੇਖੋ',
+      roles: {
+        student: 'ਵਿਦਿਆਰਥੀ',
+        studentDesc: 'K-12 ਅਤੇ ਉੱਚ ਸਿੱਖਿਆ',
+        teacher: 'ਅਧਿਆਪਕ/ਫੈਕਲਟੀ',
+        teacherDesc: 'ਕਲਾਸਾਂ ਦਾ ਪ੍ਰਬੰਧਨ ਕਰੋ ਅਤੇ ਮਾਡਿਊਲ ਸੌਂਪੋ',
+        admin: 'ਸਕੂਲ ਪ੍ਰਸ਼ਾਸਕ',
+        adminDesc: 'ਸੰਸਥਾ-ਵਿਆਪੀ ਡੈਸ਼ਬੋਰਡ ਅਤੇ ਵਿਸ਼ਲੇਸ਼ਣ',
+        parent: 'ਮਾਪੇ/ਸੰਰੱਖਣਹਾਰ',
+        parentDesc: 'ਬੱਚੇ ਦੀ ਪ੍ਰਗਤੀ ਦੀ ਨਿਗਰਾਨੀ ਕਰੋ ਅਤੇ ਅਲਰਟ ਪ੍ਰਾਪਤ ਕਰੋ',
+        government: 'ਸਰਕਾਰ/ਪ੍ਰਤੀਕਿਰਿਆ ਟੀਮ',
+        governmentDesc: 'NDMA, ਸਿੱਖਿਆ ਮੰਤਰਾਲਾ, ਸਥਾਨਕ ਪ੍ਰਤੀਕਿਰਿਆ'
+      }
     }
   };
 
   const t = translations[language as keyof typeof translations] || translations.en;
 
-  const liveAlerts = [
-    {
-      type: 'earthquake',
-      icon: '🌍',
-      title: 'Earthquake Alert - Delhi NCR',
-      message: 'Moderate tremors detected. Practice Drop, Cover, Hold.',
-      severity: 'medium',
-      region: 'Delhi'
-    },
-    {
-      type: 'flood',
-      icon: '🌊',
-      title: 'Flood Warning - Mumbai',
-      message: 'Heavy rainfall expected. Avoid low-lying areas.',
-      severity: 'high',
-      region: 'Mumbai'
-    },
-    {
-      type: 'cyclone',
-      icon: '🌪',
-      title: 'Cyclone Watch - Odisha',
-      message: 'Cyclone approaching coast. Prepare emergency kit.',
-      severity: 'high',
-      region: 'Odisha'
-    },
-    {
-      type: 'fire',
-      icon: '🔥',
-      title: 'Fire Risk - Uttarakhand',
-      message: 'High temperature and dry conditions. Fire risk elevated.',
-      severity: 'medium',
-      region: 'Uttarakhand'
+  const [liveAlerts, setLiveAlerts] = React.useState<Alert[]>([]);
+
+  React.useEffect(() => {
+    async function fetchAlerts() {
+      try {
+        const response = await fetch('http://localhost:3002/api/alerts');
+        if (!response.ok) {
+          throw new Error('Failed to fetch alerts');
+        }
+        const data = await response.json();
+        setLiveAlerts(data);
+      } catch (error) {
+        console.error('Error fetching alerts:', error);
+      }
     }
-  ];
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setCurrentAlertIndex((prev) => (prev + 1) % liveAlerts.length);
-    }, 4000);
-
-    return () => clearInterval(timer);
+    fetchAlerts();
   }, []);
 
-  const currentAlert = liveAlerts[currentAlertIndex];
+  // Function to update alerts - only Government role can update
+  const updateLiveAlerts = (newAlerts: typeof liveAlerts) => {
+    setLiveAlerts(newAlerts);
+  };
+
+  // Expose updateLiveAlerts to global for Government dashboard or API to call
+  React.useEffect(() => {
+    (window as any).updateLiveAlerts = updateLiveAlerts;
+  }, []);
+
+  useEffect(() => {
+    if (liveAlerts.length > 0) {
+      const timer = setInterval(() => {
+        setCurrentAlertIndex((prev) => (prev + 1) % liveAlerts.length);
+      }, 4000);
+
+      return () => clearInterval(timer);
+    }
+  }, [liveAlerts.length]);
+
+  const currentAlert = liveAlerts.length > 0 ? liveAlerts[currentAlertIndex] : null;
 
   const roles = [
     {
@@ -240,25 +302,27 @@ export function LandingPage({ onRoleSelect }: LandingPageProps) {
       </header>
 
       {/* Live Alert Banner */}
-      <div className="bg-gradient-to-r from-red-500 to-orange-500 text-white py-3 animate-slide-in">
-        <div className="container mx-auto px-6">
-          <div className="flex items-center gap-3">
-            <AlertTriangle className="w-5 h-5 animate-pulse" />
-            <div className="flex-1">
-              <div className="flex items-center gap-2">
-                <span className="text-2xl">{currentAlert.icon}</span>
-                <div>
-                  <h3 className="font-semibold text-sm">{currentAlert.title}</h3>
-                  <p className="text-xs opacity-90">{currentAlert.message}</p>
+      {currentAlert && (
+        <div className="bg-gradient-to-r from-red-500 to-orange-500 text-white py-3 animate-slide-in">
+          <div className="container mx-auto px-6">
+            <div className="flex items-center gap-3">
+              <AlertTriangle className="w-5 h-5 animate-pulse" />
+              <div className="flex-1">
+                <div className="flex items-center gap-2">
+                  <span className="text-2xl">{currentAlert.icon}</span>
+                  <div>
+                    <h3 className="font-semibold text-sm">{currentAlert.title}</h3>
+                    <p className="text-xs opacity-90">{currentAlert.message}</p>
+                  </div>
                 </div>
               </div>
+              <Badge variant="secondary" className="bg-white/20 text-white">
+                {currentAlert.region}
+              </Badge>
             </div>
-            <Badge variant="secondary" className="bg-white/20 text-white">
-              {currentAlert.region}
-            </Badge>
           </div>
         </div>
-      </div>
+      )}
 
       <main className="container mx-auto px-6 py-12">
 

@@ -190,7 +190,12 @@ export function AuthModal({ isOpen, selectedRole, onClose, onAuthSuccess }: Auth
       localStorage.setItem('dpres-user', JSON.stringify(data.userData || data.user));
       localStorage.setItem('dpres-user-role', data.userData?.role || data.user?.user_metadata?.role);
 
-      onAuthSuccess(data);
+      // Pass the correct userData to onAuthSuccess
+      const userData = data.userData || data.user;
+      if (!userData.role && data.user?.user_metadata?.role) {
+        userData.role = data.user.user_metadata.role;
+      }
+      onAuthSuccess(userData);
       onClose();
 
     } catch (error) {
